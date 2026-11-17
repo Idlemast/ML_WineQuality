@@ -1,0 +1,8 @@
+modèle,méthode,AUC CV avant,AUC CV après,meilleurs paramètres,gain
+Régression logistique,Grid (12 comb.),0.8315974945899292,0.831675057512661,"{'C': 0.1, 'penalty': 'l2'}",7.756292273186638e-05
+k-NN,Grid (28 comb.),0.8204694711056542,0.8402663199928322,"{'n_neighbors': 41, 'p': 1, 'weights': 'distance'}",0.01979684888717803
+Arbre de décision,Grid (80 comb.),0.6469427001967335,0.8013449860424295,"{'criterion': 'entropy', 'max_depth': 4, 'min_samples_leaf': 20}",0.15440228584569604
+Naive Bayes,Grid (12 comb.),0.7771053572909057,0.7791878016248986,{'var_smoothing': np.float64(0.1)},0.002082444333992961
+SVM (RBF),Random (40 tirages),0.8441231400165032,0.8426034473239159,"{'C': 145.2825, 'gamma': 0.0071}",-0.0015196926925873377
+Random Forest,Random (40 tirages),0.8494047167220117,0.8506542548115588,"{'max_depth': 24, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 720}",0.0012495380895470865
+AdaBoost,Random (40 tirages),0.8268638272605451,0.8303745900239026,"{'learning_rate': 0.5953, 'n_estimators': 539}",0.003510762763357489
