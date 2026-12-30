@@ -29,7 +29,7 @@ Sur 202 bons vins, le modèle en retrouve 140 et donne 117 fausses alertes sur 8
 
 - **Doublons.** Le jeu contient 1177 doublons exacts (18 %). En les gardant, 30 % des vins de test auraient une copie en apprentissage et l'AUC passerait artificiellement de 0,86 à 0,93. Ils sont supprimés avant le découpage.
 - **Déséquilibre.** Les bons vins ne représentent que 19 % du jeu, donc on évalue au F1 et à l'AUC plutôt qu'à l'accuracy. On utilise `class_weight="balanced"`, puis on choisit le seuil sur des prédictions hors-échantillon : pour la Random Forest, le F1 en validation croisée passe de 0,45 à 0,56.
-- **Variables.** L'alcool domine (r = +0,42 ; le mélanger fait perdre 0,13 d'AUC), suivi de l'acidité volatile et des chlorures. Sept méthodes de sélection ont été comparées, mais **chaque variable ajoutée améliore l'AUC** : on garde les 12.
+- **Variables.** L'alcool domine (r = +0,42 ; le mélanger fait perdre 0,13 d'AUC), suivi de l'acidité volatile et des chlorures. Sept méthodes de sélection ont été comparées, mais **l'AUC est la meilleure avec les 12 variables** : on les garde toutes.
 - **Biais/variance.** La régression logistique et Naive Bayes sont limités par leur biais (AUC train ≈ AUC CV). L'arbre seul sur-apprend (AUC 1,0 en apprentissage contre 0,65 en CV ; une profondeur de 4 le corrige). La Random Forest combine un faible biais et une variance réduite par le bagging.
 
 ![Validation croisée vs test](reports/figures/cv_vs_test.png)

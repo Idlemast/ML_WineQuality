@@ -38,7 +38,7 @@ Sept méthodes ont été comparées :
 
 Le vote donne l'ordre : alcool (7/7), acidité volatile (7/7), densité (6), chlorures (5), sucre résiduel (4), type, SO₂ total, sulfates, acide citrique, pH, acidité fixe, SO₂ libre (0).
 
-On ajoute ensuite les variables une à une dans cet ordre. **L'AUC augmente jusqu'à 12 variables** : 0,821 → 0,849 pour la Random Forest et 0,815 → 0,844 pour le SVM, entre 6 et 12 variables. Les filtres univariés ignorent des interactions que les modèles non linéaires exploitent. Toutes les variables sont donc gardées, et la sélection sert à l'interprétation.
+On ajoute ensuite les variables une à une dans cet ordre. **L'AUC est la meilleure avec les 12 variables** : entre 6 et 12 variables, elle passe de 0,821 à 0,849 pour la Random Forest et de 0,815 à 0,844 pour le SVM. La hausse n'est pas régulière : la Random Forest recule de 0,794 à 0,755 à l'ajout de la deuxième variable. Les filtres univariés ignorent des interactions que les modèles non linéaires exploitent. Toutes les variables sont donc gardées, et la sélection sert à l'interprétation.
 
 ![AUC selon k](figures/auc_vs_k.png)
 
@@ -109,7 +109,7 @@ Les gains viennent de la réduction de variance (arbre, k-NN). La régression lo
 | Arbre de décision | 0,58 | 0,719 | 0,379 | 0,752 | 0,504 | 0,794 |
 | Naive Bayes | 0,42 | 0,726 | 0,372 | 0,649 | 0,473 | 0,766 |
 
-Le classement en test reproduit celui de la validation croisée, avec des écarts ≤ 0,04 : le protocole était fiable. La matrice de confusion de la Random Forest donne 140 vrais positifs, 62 faux négatifs, 117 faux positifs et 745 vrais négatifs.
+Le classement en test selon l'AUC est proche de celui de la validation croisée, avec des écarts d'AUC ≤ 0,04 : le protocole était fiable. Deux paires de modèles voisins s'inversent : le k-NN passe devant le SVM, et AdaBoost devant la régression logistique. La matrice de confusion de la Random Forest donne 140 vrais positifs, 62 faux négatifs, 117 faux positifs et 745 vrais négatifs.
 
 ![ROC / PR](figures/roc_pr_curves.png)
 

@@ -1,10 +1,18 @@
-numpy>=2.0
-pandas>=2.2
-scipy>=1.13
+# Installation : pip install -r requirements.txt
+# ">=" fixe une version minimale, "==" impose une version exacte.
+
+# Calcul et données
+numpy>=2.0  # tableaux de nombres
+pandas>=2.2  # lecture des CSV et tableaux de données
+scipy>=1.13  # lois de tirage du Random Search
 scikit-learn==1.9.1  # même version que celle du modèle sauvegardé
+
+# Graphiques du notebook
 matplotlib>=3.8
 seaborn>=0.13
-joblib>=1.4
-streamlit>=1.35
-pytest>=8.0
+
+# Sauvegarde du modèle, application, tests, notebook
+joblib>=1.4  # écrit et relit models/model.joblib
+streamlit>=1.35  # application web
+pytest>=8.0  # tests unitaires
 jupyter
