@@ -1,4 +1,9 @@
-"""Sélection de variables : filtres, wrapper et méthodes embarquées (cf. cours, chap. I)."""
+"""Sélection de variables : filtres, wrapper et méthodes embarquées (cf. cours, chap. I).
+
+Compare sept méthodes (Pearson, ANOVA F, χ², information mutuelle,
+RFE, L1, importance Random Forest) puis agrège leurs classements
+par un vote pour retenir les ``k`` variables les mieux notées.
+"""
 from __future__ import annotations
 
 import numpy as np
@@ -13,6 +18,21 @@ from . import config
 
 # --- Famille 1 : les filtres. Ils notent chaque variable seule, sans entraîner de modèle de prédiction. ---
 def filter_scores(X: pd.DataFrame, y) -> pd.DataFrame:
+	"""Calcule quatre scores de filtre pour chaque variable.
+
+	Pearson mesure le lien linéaire avec la cible. ANOVA F compare
+	les moyennes des deux classes. Le χ² exige des valeurs positives,
+	d'où une mise à l'échelle dans ``[0, 1]``. L'information mutuelle
+	capte aussi les liens non linéaires.
+
+	Args:
+	    X: Variables d'entrée, une colonne par mesure.
+	    y: Cible binaire.
+
+	Returns:
+	    DataFrame indexé par nom de variable, colonnes ``pearson``,
+	    ``pearson_abs``, ``anova_f``, ``chi2`` et ``mutual_info``.
+	"""
 	# Pearson : lien linéaire entre la variable et la cible, de -1 à +1.
 	# corrcoef renvoie une matrice 2 * 2, la case [0, 1] est la corrélation entre les deux.
 	pearson = X.apply(lambda c: np.corrcoef(c, y)[0, 1])
@@ -32,6 +52,21 @@ def filter_scores(X: pd.DataFrame, y) -> pd.DataFrame:
 
 # --- Famille 2 : le wrapper. Il entraîne un modèle plusieurs fois pour trier les variables. ---
 def rfe_ranking(X: pd.DataFrame, y, n_features: int) -> pd.Series:
+	"""Classe les variables par élimination récursive (RFE).
+
+	Une régression logistique est entraînée sur des variables
+	standardisées ; à chaque tour, la variable au plus petit
+	coefficient est retirée, jusqu'à n'en garder que ``n_features``.
+
+	Args:
+	    X: Variables d'entrée.
+	    y: Cible binaire.
+	    n_features: Nombre de variables à conserver.
+
+	Returns:
+	    Series de rangs indexée par nom de variable. Rang 1 : gardée.
+	    Rang 2 : dernière éliminée. Le plus grand rang est la première éliminée.
+	"""
 	# RFE entraîne la régression, retire la variable au plus petit coefficient, puis recommence
 	# jusqu'à n'avoir plus que n_features variables.
 	# La standardisation est nécessaire : sans elle, les coefficients ne sont pas comparables entre eux.
@@ -44,6 +79,20 @@ def rfe_ranking(X: pd.DataFrame, y, n_features: int) -> pd.Series:
 
 # --- Famille 3 : les méthodes embarquées. La sélection se fait pendant l'entraînement du modèle. ---
 def l1_coefficients(X: pd.DataFrame, y, C: float = 0.01) -> pd.Series:
+	"""Renvoie la valeur absolue des coefficients d'une régression L1.
+
+	La pénalité L1 met à zéro les coefficients peu utiles. Un petit
+	``C`` correspond à une forte pénalité, donc à peu de survivants.
+	Les variables sont standardisées avant l'ajustement.
+
+	Args:
+	    X: Variables d'entrée.
+	    y: Cible binaire.
+	    C: Inverse de la force de régularisation. Défaut : 0.01.
+
+	Returns:
+	    Series ``|coef|`` indexée par nom de variable.
+	"""
 	# La pénalité L1 met à zéro les coefficients peu utiles. C = 0.01 est une forte pénalité, donc peu de survivants.
 	lr = LogisticRegression(penalty="l1", solver="liblinear", C=C, class_weight="balanced")
 	lr.fit(StandardScaler().fit_transform(X), y)
@@ -52,6 +101,19 @@ def l1_coefficients(X: pd.DataFrame, y, C: float = 0.01) -> pd.Series:
 
 
 def rf_importance(X: pd.DataFrame, y) -> pd.Series:
+	"""Mesure l'importance des variables dans une Random Forest.
+
+	L'importance d'une variable est la baisse moyenne d'impureté
+	qu'elle apporte dans 300 arbres. Le total des importances vaut 1.
+	Pas de standardisation : un arbre compare chaque variable à un seuil.
+
+	Args:
+	    X: Variables d'entrée.
+	    y: Cible binaire.
+
+	Returns:
+	    Series d'importances indexée par nom de variable.
+	"""
 	# Importance d'une variable : baisse moyenne d'impureté qu'elle apporte dans les 300 arbres. Le total vaut 1.
 	# Pas de standardisation : un arbre compare chaque variable à un seuil, l'échelle ne change rien.
 	rf = RandomForestClassifier(n_estimators=300, random_state=config.RANDOM_STATE, n_jobs=-1)
@@ -61,7 +123,20 @@ def rf_importance(X: pd.DataFrame, y) -> pd.Series:
 
 # --- Le vote : les 7 méthodes ont des unités différentes, on compare donc leurs classements. ---
 def consensus_selection(X: pd.DataFrame, y, k: int) -> tuple[list[str], pd.DataFrame]:
-	"""Une variable gagne un point par méthode qui la classe dans son top-k."""
+	"""Sélectionne ``k`` variables par vote des sept méthodes.
+
+	Une variable gagne un point par méthode qui la classe dans son
+	top-``k``. Les égalités sont départagées par l'information mutuelle.
+
+	Args:
+	    X: Variables d'entrée.
+	    y: Cible binaire.
+	    k: Nombre de variables à retenir, et taille du top de chaque méthode.
+
+	Returns:
+	    Tuple ``(noms retenus, tableau des scores)``. Le tableau contient
+	    une colonne par méthode plus ``votes``, trié par votes décroissants.
+	"""
 	# On rassemble tous les scores dans un seul tableau, une colonne par méthode.
 	s = filter_scores(X, y)
 	s["rfe_rank"] = rfe_ranking(X, y, k)

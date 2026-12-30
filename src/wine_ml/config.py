@@ -1,4 +1,24 @@
-"""Constantes du projet."""
+"""Constantes du projet.
+
+Centralise les chemins, les noms de colonnes et le protocole
+d'évaluation. Les autres modules lisent ces valeurs au lieu de les
+réécrire, donc un changement se fait à un seul endroit.
+
+Attributes:
+    ROOT: Racine du projet (dossier parent de ``src/``).
+    RAW_DIR: Dossier des CSV d'origine, jamais modifiés par le code.
+    RED_FILE: Fichier UCI des vins rouges.
+    WHITE_FILE: Fichier UCI des vins blancs.
+    MODELS_DIR: Dossier du modèle sérialisé.
+    MODEL_FILE: Fichier joblib écrit par ``train.py``.
+    FIGURES_DIR: Dossier des graphiques du notebook.
+    PHYSICO_CHEMICAL: Les 11 mesures chimiques, noms identiques aux CSV.
+    CATEGORICAL: Variable ``type`` (``red`` / ``white``), ajoutée au chargement.
+    TARGET_RAW: Colonne de note brute (0 à 10).
+    GOOD_THRESHOLD: Note minimale pour compter un vin comme bon (7 inclus).
+    TEST_SIZE: Part des vins réservés au test final.
+    RANDOM_STATE: Graine des tirages aléatoires, pour la reproductibilité.
+"""
 # Tout ce qui est fixé une fois pour toutes vit ici. Les autres modules lisent ces valeurs
 # au lieu de les réécrire, donc un changement se fait à un seul endroit.
 

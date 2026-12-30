@@ -1,6 +1,10 @@
 """Application web : le vin est-il bon (qualité ≥ 7) ?
 
 Lancer :  streamlit run app/app.py
+
+Streamlit réexécute ce fichier de haut en bas à chaque champ modifié.
+Le formulaire recueille les 11 mesures et le type de vin, puis
+``predict_wine`` affiche le verdict et la probabilité.
 """
 # Principe de Streamlit : ce fichier est réexécuté en entier, de haut en bas, à chaque champ modifié.
 import sys
@@ -28,6 +32,7 @@ LABELS = {
 	"sulphates": "Sulfates (g/L)",
 	"alcohol": "Alcool (% vol.)",
 }
+"""Libellés affichés pour chaque mesure physico-chimique."""
 
 # --- En-tête de la page ---
 st.set_page_config(page_title="Qualité du vin", layout="centered")

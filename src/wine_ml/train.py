@@ -1,6 +1,11 @@
 """Entraîne et sauvegarde le modèle final retenu dans le notebook.
 
 Usage :  python -m wine_ml.train
+
+Reprend les choix du notebook (Random Forest, 12 variables,
+hyperparamètres) sans relancer la recherche. Le seuil de décision
+est choisi en validation croisée, puis le bundle est écrit dans
+``models/model.joblib``.
 """
 from __future__ import annotations
 
@@ -20,20 +25,31 @@ warnings.filterwarnings("ignore")
 # Ce script ne cherche rien : il reprend les choix faits dans le notebook, écrits en dur ci-dessous.
 # Choix issus du notebook (sélection de variables + Random Search, critère AUC)
 FINAL_MODEL = "Random Forest"
+"""Nom du modèle final dans ``modeling.get_models()``."""
 # Les 12 variables, dans l'ordre du vote de sélection (cf. notebook). L'ordre compte :
 # la Random Forest tire ses variables candidates par position.
 FINAL_FEATURES = [
 	"alcohol", "volatile acidity", "density", "chlorides", "residual sugar", "is_red",
 	"total sulfur dioxide", "sulphates", "citric acid", "pH", "fixed acidity",
 	"free sulfur dioxide"]
+"""Les 12 variables, dans l'ordre attendu par le modèle final."""
 # 720 arbres, profondeur limitée à 24, racine carrée de 12 (soit 3) variables candidates par nœud,
 # et des feuilles qui peuvent ne contenir qu'un seul vin.
 FINAL_PARAMS: dict = {
 	"clf__n_estimators": 720, "clf__max_depth": 24,
 	"clf__max_features": "sqrt", "clf__min_samples_leaf": 1}
+"""Hyperparamètres retenus par Random Search dans le notebook."""
 
 
 def build_model():
+	"""Construit le pipeline final, avec les hyperparamètres retenus.
+
+	Part de la Random Forest par défaut (écrêtage, standardisation,
+	forêt), puis applique ``FINAL_PARAMS`` s'ils sont définis.
+
+	Returns:
+	    Pipeline scikit-learn non entraîné.
+	"""
 	# On part du pipeline par défaut (écrêtage, standardisation, forêt), pas encore entraîné.
 	model = modeling.get_models()[FINAL_MODEL]
 	# On remplace ses réglages par les meilleurs trouvés. Le préfixe clf__ vise l'étape "clf" du pipeline.
@@ -43,6 +59,17 @@ def build_model():
 
 
 def main() -> dict:
+	"""Entraîne le modèle final, choisit le seuil et sauvegarde le bundle.
+
+	Enchaîne : préparation et découpage, validation croisée (AUC et
+	seuil F1 sur des probabilités hors pli), entraînement sur tout
+	l'apprentissage, évaluation sur le test, puis écriture de
+	``config.MODEL_FILE``.
+
+	Returns:
+	    Dictionnaire sauvegardé : modèle, variables, seuil, scores
+	    et plages des variables pour l'application.
+	"""
 	# --- 1. Données : même nettoyage et même découpage que le notebook, grâce à la graine fixe ---
 	X, y = data.prepare(dedup=True)
 	X_tr, X_te, y_tr, y_te = data.split(X, y)

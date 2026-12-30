@@ -1,4 +1,9 @@
-"""Modèles, grilles d'hyperparamètres, métriques et choix du seuil de décision."""
+"""Modèles, grilles d'hyperparamètres, métriques et choix du seuil de décision.
+
+Construit les pipelines (écrêtage, standardisation, classifieur),
+expose les grilles de Grid Search et Random Search, et fournit
+l'évaluation ainsi que le choix du seuil qui maximise le F1.
+"""
 from __future__ import annotations
 
 import numpy as np
@@ -24,6 +29,21 @@ from .preprocessing import Winsorizer
 
 
 def make_pipeline(clf, winsorize: bool = True) -> Pipeline:
+	"""Emballe un classifieur dans un pipeline de prétraitement.
+
+	En validation croisée, bornes, moyennes et écarts-types sont
+	réappris sur chaque pli d'apprentissage : le pli de validation
+	n'influence jamais la préparation des données. L'écrêtage passe
+	avant la standardisation, sinon les extrêmes fausseraient
+	moyenne et écart-type.
+
+	Args:
+	    clf: Estimateur scikit-learn (étape nommée ``clf``).
+	    winsorize: Si ``True``, ajoute l'écrêtage ``Winsorizer`` en tête.
+
+	Returns:
+	    Pipeline ``[winsor?, scaler, clf]``.
+	"""
 	# Un pipeline enchaîne les étapes et se manipule comme un seul modèle.
 	# En validation croisée, il réapprend bornes, moyennes et écarts-types sur chaque pli d'apprentissage :
 	# le pli de validation n'influence donc jamais la préparation des données.
@@ -36,7 +56,18 @@ def make_pipeline(clf, winsorize: bool = True) -> Pipeline:
 
 
 def get_models(winsorize: bool = True) -> dict:
-	"""Déséquilibre (≈ 19 % de bons vins) : class_weight='balanced' quand c'est possible."""
+	"""Construit les huit pipelines de classification du projet.
+
+	Déséquilibre (≈ 19 % de bons vins) : ``class_weight='balanced'``
+	quand le modèle le permet. k-NN et Naive Bayes n'ont pas ce réglage.
+
+	Args:
+	    winsorize: Transmis à ``make_pipeline``. ``False`` sert au
+	        notebook pour comparer les scores sans écrêtage.
+
+	Returns:
+	    Dictionnaire nom lisible → pipeline non entraîné.
+	"""
 	# class_weight="balanced" donne à chaque classe un poids inverse de sa fréquence :
 	# une erreur sur un bon vin (classe rare) coûte environ 4 fois plus cher qu'une erreur sur un autre vin.
 	rs = RANDOM_STATE
@@ -77,6 +108,7 @@ def get_models(winsorize: bool = True) -> dict:
 
 # Les cinq modèles imposés par le sujet. Les trois autres sont des compléments.
 REQUIRED = ["Régression logistique", "k-NN", "Arbre de décision", "Naive Bayes", "SVM (RBF)"]
+"""Noms des cinq modèles imposés par le sujet."""
 
 # Toutes les combinaisons de ces valeurs sont essayées, chacune sur 5 plis.
 PARAM_GRIDS = {   # Grid Search (exhaustif)
@@ -99,6 +131,7 @@ PARAM_GRIDS = {   # Grid Search (exhaustif)
 	# var_smoothing élargit un peu les gaussiennes pour la stabilité du calcul. 12 valeurs de 10^-12 à 10^-1.
 	"Naive Bayes": {"clf__var_smoothing": np.logspace(-12, -1, 12)},
 }
+"""Grilles exhaustives pour Grid Search (LR, k-NN, arbre, Naive Bayes)."""
 
 # Ici on décrit des lois. Le notebook y tire 40 combinaisons au hasard par modèle.
 PARAM_DISTRIBUTIONS = {   # Random Search (aléatoire)
@@ -119,9 +152,26 @@ PARAM_DISTRIBUTIONS = {   # Random Search (aléatoire)
 		# Poids donné à chaque nouvel arbre : plus il est petit, plus il faut d'arbres.
 		"clf__learning_rate": loguniform(1e-2, 2e0)},
 }
+"""Lois de tirage pour Random Search (SVM, Random Forest, AdaBoost)."""
 
 
 def evaluate(model, X, y, threshold: float = 0.5) -> dict:
+	"""Évalue un modèle déjà entraîné, avec un seuil de décision donné.
+
+	La prédiction compare ``P(bon vin)`` au seuil, au lieu du 0.5
+	implicite de ``predict``. L'AUC se calcule sur les probabilités
+	et ne dépend donc pas du seuil.
+
+	Args:
+	    model: Estimateur exposant ``predict_proba``.
+	    X: Variables d'entrée.
+	    y: Cible binaire vraie.
+	    threshold: Seuil de décision. Défaut : 0.5.
+
+	Returns:
+	    Dictionnaire avec ``accuracy``, ``precision``, ``recall``,
+	    ``f1``, ``roc_auc``, ``tn``, ``fp``, ``fn`` et ``tp``.
+	"""
 	# predict_proba renvoie deux colonnes : P(classe 0) et P(classe 1). On garde la seconde, P(bon vin).
 	proba = model.predict_proba(X)[:, 1]
 	# On applique notre propre seuil, au lieu du 0.5 implicite de predict.
@@ -147,7 +197,20 @@ def evaluate(model, X, y, threshold: float = 0.5) -> dict:
 
 
 def best_threshold(y, proba, grid=np.linspace(0.05, 0.95, 91)) -> tuple[float, float]:
-	"""Seuil qui maximise le F1 (à appliquer sur des probabilités hors-échantillon)."""
+	"""Choisit le seuil qui maximise le F1.
+
+	À appliquer sur des probabilités hors-échantillon (validation
+	croisée), jamais sur les prédictions du modèle sur ses propres
+	vins d'apprentissage. En cas d'égalité, le seuil le plus bas est retenu.
+
+	Args:
+	    y: Cible binaire vraie.
+	    proba: Probabilités ``P(bon vin)``, même longueur que ``y``.
+	    grid: Seuils candidats. Défaut : 91 valeurs de 0.05 à 0.95.
+
+	Returns:
+	    Tuple ``(seuil, F1 obtenu avec ce seuil)``, en ``float`` Python.
+	"""
 	# La grille contient 91 seuils, de 0.05 à 0.95 par pas de 0.01. On calcule le F1 obtenu avec chacun.
 	f1s = [f1_score(y, proba >= t, zero_division=0) for t in grid]
 	# argmax donne la position du meilleur F1 (la première en cas d'égalité, donc le seuil le plus bas).

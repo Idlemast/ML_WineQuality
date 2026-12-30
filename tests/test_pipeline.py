@@ -1,4 +1,9 @@
-"""Tests unitaires : lancer `pytest` à la racine du projet."""
+"""Tests unitaires : lancer `pytest` à la racine du projet.
+
+Couvre le nettoyage, l'encodage, l'écrêtage sans fuite, le choix
+du seuil, la sélection de variables, l'entraînement des pipelines
+et la prédiction du modèle sauvegardé.
+"""
 # pytest exécute toutes les fonctions dont le nom commence par test_. Un test échoue si un assert est faux.
 import sys
 from pathlib import Path
@@ -18,11 +23,13 @@ DATA_OK = config.RED_FILE.exists() and config.WHITE_FILE.exists()
 
 # Le seuil est inclus : 7 doit donner 1, et 6 doit donner 0.
 def test_make_target_threshold():
+	"""La note 7 est un bon vin ; 6 ne l'est pas."""
 	assert data.make_target([3, 6, 7, 8, 9]).tolist() == [0, 0, 1, 1, 1]
 
 
 # La colonne texte disparaît et is_red contient les bonnes valeurs, dans le bon ordre.
 def test_encode_type():
+	"""``type`` disparaît et ``is_red`` vaut 1 pour le rouge, 0 pour le blanc."""
 	df = pd.DataFrame({"type": ["red", "white", "red"], "alcohol": [10, 11, 12]})
 	out = data.encode(df)
 	assert "type" not in out and out["is_red"].tolist() == [1, 0, 1]
@@ -30,18 +37,21 @@ def test_encode_type():
 
 # Les lignes 1 et 2 sont identiques : il doit rester 2 lignes sur 3.
 def test_remove_duplicates():
+	"""Deux lignes identiques n'en laissent qu'une."""
 	df = pd.DataFrame({"a": [1, 1, 2], "b": [3, 3, 4]})
 	assert len(data.remove_duplicates(df)) == 2
 
 
 # Cinq valeurs normales et une énorme : seule la dernière doit être signalée.
 def test_iqr_outliers():
+	"""Une valeur très éloignée des autres est signalée comme aberrante."""
 	X = pd.DataFrame({"a": [1, 2, 3, 4, 5, 100.0]})
 	assert preprocessing.iqr_outliers(X)["a"].tolist() == [False] * 5 + [True]
 
 
 # Le test le plus important contre la fuite d'information.
 def test_winsorizer_learns_bounds_on_train_only():
+	"""Les bornes viennent de l'apprentissage, pas des données transformées."""
 	# Apprentissage sur les entiers 0 à 10 : les quantiles 10% et 90% valent 1 et 9.
 	# reshape(-1, 1) met les valeurs en colonne, la forme attendue par scikit-learn.
 	w = preprocessing.Winsorizer(0.1, 0.9).fit(np.arange(11.0).reshape(-1, 1))
@@ -52,6 +62,7 @@ def test_winsorizer_learns_bounds_on_train_only():
 
 # Un seuil entre 0.30 et 0.35 sépare parfaitement les deux classes, le F1 doit donc valoir 1.
 def test_best_threshold():
+	"""Un seuil qui sépare parfaitement les classes donne un F1 de 1."""
 	y = np.array([0, 0, 0, 1, 1])
 	p = np.array([0.1, 0.2, 0.3, 0.35, 0.9])
 	t, f1 = modeling.best_threshold(y, p)
@@ -62,6 +73,11 @@ def test_best_threshold():
 # Une fixture prépare des données pour les tests qui la demandent en argument.
 @pytest.fixture
 def toy():
+	"""Jeu artificiel où seule la colonne ``signal`` prédit la classe.
+
+	Returns:
+	    Tuple ``(X, y)`` de 200 lignes et 4 colonnes.
+	"""
 	# Jeu artificiel de 200 lignes : la classe dépend de "signal", les trois autres colonnes sont du bruit.
 	rng = np.random.default_rng(0)
 	X = pd.DataFrame(rng.normal(size=(200, 4)), columns=["signal", "n1", "n2", "n3"])
@@ -72,6 +88,7 @@ def toy():
 
 # La bonne réponse est connue d'avance : le vote doit placer "signal" en tête.
 def test_consensus_selection_ranks_signal_first(toy):
+	"""Le vote place la variable informative en tête du classement."""
 	X, y = toy
 	sel, scores = selection.consensus_selection(X, y, k=2)
 	assert sel[0] == "signal" and "votes" in scores
@@ -80,6 +97,7 @@ def test_consensus_selection_ranks_signal_first(toy):
 # Vérifie que les 8 pipelines s'entraînent et font au moins aussi bien que le hasard.
 # Le score est mesuré sur les données d'entraînement : ce test contrôle le fonctionnement, pas la qualité.
 def test_models_fit_and_evaluate(toy):
+	"""Chaque pipeline s'entraîne et obtient une AUC d'au moins 0,5."""
 	X, y = toy
 	for name, m in modeling.get_models().items():
 		e = modeling.evaluate(m.fit(X, y), X, y)
@@ -90,6 +108,7 @@ def test_models_fit_and_evaluate(toy):
 # Test sur les vraies données, sauté si les CSV sont absents.
 @pytest.mark.skipif(not DATA_OK, reason="données absentes")
 def test_prepare_shapes_and_split():
+	"""``prepare`` produit 12 colonnes et un découpage stratifié 80/20."""
 	X, y = data.prepare()
 	# Les 12 colonnes attendues, dans l'ordre, sans la note.
 	assert list(X.columns) == config.PHYSICO_CHEMICAL + ["is_red"]
@@ -103,6 +122,7 @@ def test_prepare_shapes_and_split():
 # Test du modèle sauvegardé, sauté si train.py n'a pas encore été lancé.
 @pytest.mark.skipif(not config.MODEL_FILE.exists(), reason="modèle absent")
 def test_predict_wine():
+	"""Un vin au profil favorable a une probabilité plus haute qu'un vin dégradé."""
 	from wine_ml.predict import predict_wine
 	# Un blanc au profil favorable : beaucoup d'alcool, peu d'acidité volatile, peu de chlorures.
 	good = {

@@ -1,4 +1,9 @@
-"""Prédiction pour une observation (un vin) : utilisé par l'application web."""
+"""Prédiction pour une observation (un vin) : utilisé par l'application web.
+
+Charge le bundle joblib une seule fois (cache), encode la couleur
+comme à l'entraînement, puis renvoie la probabilité et le verdict
+au seuil enregistré.
+"""
 from __future__ import annotations
 
 # lru_cache garde en mémoire le résultat d'une fonction déjà appelée.
@@ -14,13 +19,42 @@ from . import config
 # Sans ce cache, l'application relirait environ 16 Mo à chaque champ modifié.
 @lru_cache(maxsize=1)
 def load_bundle(path=config.MODEL_FILE) -> dict:
+	"""Charge le bundle du modèle entraîné, une seule fois grâce au cache.
+
+	Sans ce cache, l'application relirait environ 16 Mo à chaque champ
+	modifié. ``joblib.load`` peut exécuter du code : n'utiliser que
+	sur un fichier de confiance.
+
+	Args:
+	    path: Chemin du fichier joblib écrit par ``train.py``.
+	        Défaut : ``config.MODEL_FILE``.
+
+	Returns:
+	    Dictionnaire contenant au minimum ``model``, ``features``,
+	    ``threshold`` et ``feature_ranges``.
+	"""
 	# Renvoie le dictionnaire écrit par train.py : modèle, liste des variables, seuil, scores.
 	# joblib.load peut exécuter du code : à n'utiliser que sur un fichier de confiance.
 	return joblib.load(path)
 
 
 def predict_wine(features: dict) -> dict:
-	"""`features` : les 11 mesures physico-chimiques + `type` ('red'/'white') ou `is_red`."""
+	"""Prédit si un vin est bon (qualité ≥ 7).
+
+	Args:
+	    features: Mesures du vin. Doit contenir les 11 variables
+	        physico-chimiques et soit ``type`` (``'red'`` ou ``'white'``),
+	        soit ``is_red`` (0 ou 1).
+
+	Returns:
+	    Dictionnaire avec ``proba_good`` (probabilité d'être bon),
+	    ``threshold`` (seuil enregistré), ``prediction`` (libellé)
+	    et ``is_good`` (``True`` si ``proba_good >= threshold``).
+
+	Raises:
+	    ValueError: Si ``type`` n'est ni ``red`` ni ``white``, ou si
+	        une variable attendue par le modèle manque.
+	"""
 	bundle = load_bundle()
 	# Copie du dictionnaire : le pop ci-dessous ne modifie pas celui de l'appelant.
 	row = dict(features)
