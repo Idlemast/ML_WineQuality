@@ -66,7 +66,7 @@ def get_models(winsorize: bool = True) -> dict:
 	        notebook pour comparer les scores sans écrêtage.
 
 	Returns:
-	    Dictionnaire nom lisible → pipeline non entraîné.
+	    Dictionnaire qui associe un nom lisible à un pipeline non entraîné.
 	"""
 	# class_weight="balanced" donne à chaque classe un poids inverse de sa fréquence :
 	# une erreur sur un bon vin (classe rare) coûte environ 4 fois plus cher qu'une erreur sur un autre vin.
@@ -93,7 +93,7 @@ def get_models(winsorize: bool = True) -> dict:
 		# 200 petits arbres entraînés l'un après l'autre, chacun insistant sur les erreurs des précédents.
 		"AdaBoost": AdaBoostClassifier(n_estimators=200, random_state=rs),
 		# Trois modèles différents donnent leur avis, puis une régression logistique apprend à les combiner.
-		"Stacking (kNN+SVM+NB → LR)": StackingClassifier(
+		"Stacking (kNN+SVM+NB puis LR)": StackingClassifier(
 			estimators=[
 				("knn", KNeighborsClassifier(n_neighbors=15)),
 				("svm", SVC(probability=True, random_state=rs)),

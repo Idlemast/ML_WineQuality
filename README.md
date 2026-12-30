@@ -19,7 +19,7 @@ Sur 202 bons vins, le modèle en retrouve 140 et donne 117 fausses alertes sur 8
 | Random Forest | **0,880** | **0,610** |
 | k-NN (k = 41, pondéré) | 0,859 | 0,570 |
 | SVM RBF | 0,849 | 0,583 |
-| Stacking kNN + SVM + NB → LR | 0,846 | 0,549 |
+| Stacking kNN + SVM + NB puis LR | 0,846 | 0,549 |
 | AdaBoost | 0,824 | 0,541 |
 | Régression logistique | 0,819 | 0,522 |
 | Arbre de décision (profondeur 4) | 0,794 | 0,504 |
@@ -37,7 +37,7 @@ Sur 202 bons vins, le modèle en retrouve 140 et donne 117 fausses alertes sur 8
 ## Démarche
 
 1. **Prétraitement.** Pas de valeur manquante ; suppression des doublons ; valeurs hors IQR (21 % des vins, surtout des rouges) écrêtées aux quantiles 1-99 % appris sur l'apprentissage ; `type` encodé en one-hot (`is_red`) ; cible = qualité ≥ 7 ; découpage stratifié 80/20.
-2. **Analyse.** Histogrammes et boxplots par classe, matrice de corrélation, redondances (densité ↔ alcool, SO₂ libre ↔ total).
+2. **Analyse.** Histogrammes et boxplots par classe, matrice de corrélation, redondances (densité et alcool, SO₂ libre et total).
 3. **Sélection de variables.** Pearson, ANOVA F, χ², information mutuelle, RFE, régression logistique L1, importance Random Forest, puis vote et courbe AUC selon le nombre de variables.
 4. **Modèles.** Régression logistique, k-NN, arbre de décision, Naive Bayes, SVM RBF, plus Random Forest, AdaBoost et Stacking.
 5. **Évaluation.** Accuracy, précision, rappel, F1, matrices de confusion, courbes ROC et précision-rappel, courbes d'apprentissage et de validation.
@@ -77,7 +77,7 @@ pip install -r requirements.txt
 PYTHONPATH=src python -m wine_ml.train                 # ré-entraîne et sauvegarde le modèle
 pytest                                                 # tests unitaires
 jupyter notebook notebooks/projet_qualite_vin.ipynb    # ~13 min d'exécution complète
-streamlit run app/app.py                               # application web -> http://localhost:8501
+streamlit run app/app.py                               # application web, sur http://localhost:8501
 ```
 
 ### Avec Docker

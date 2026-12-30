@@ -10,20 +10,20 @@ Il s'agit de prédire si un vin est bon (note de dégustation ≥ 7 sur 10) à p
 
 | Point | Constat | Décision |
 |---|---|---|
-| Valeurs manquantes | aucune | — |
-| Doublons exacts | 1177 (18 %) ; avec eux, 30 % du test a une copie en apprentissage et l'AUC CV passe de 0,86 à 0,93 | **suppression** avant découpage → 5320 vins |
+| Valeurs manquantes | aucune | rien à faire |
+| Doublons exacts | 1177 (18 %) ; avec eux, 30 % du test a une copie en apprentissage et l'AUC CV passe de 0,86 à 0,93 | **suppression** avant découpage, il reste 5320 vins |
 | Valeurs aberrantes | 21 % des vins ont au moins une valeur hors 1,5 × IQR, surtout des rouges (48 % des rouges contre 11 % des blancs) | **écrêtage** aux quantiles 1-99 % appris sur l'apprentissage (supprimer ferait perdre des vins réels, surtout des rouges) |
 | Variable catégorielle | `type` : rouge / blanc | one-hot à une colonne `is_red` (évite la colinéarité parfaite) |
-| Cible | qualité ≥ 7 | 19 % de bons vins → **déséquilibre** |
+| Cible | qualité ≥ 7 | 19 % de bons vins, donc **déséquilibre** |
 | Échelles | de 0,99 (densité) à 440 (SO₂ total) | standardisation dans chaque pipeline |
-| Découpage | — | stratifié 80/20 (4256 / 1064), test utilisé une seule fois |
+| Découpage | sans objet | stratifié 80/20 (4256 / 1064), test utilisé une seule fois |
 
 L'écrêtage améliore à peine l'AUC (+0,001 à +0,003). Il est conservé parce qu'il ne supprime aucune donnée et qu'il protège l'application contre des saisies extrêmes.
 
 ## 3. Analyse exploratoire
 
 - L'**alcool** est la variable la plus liée à la qualité (r = +0,42). La **densité** suit (−0,30), mais elle reflète en grande partie l'alcool (r = −0,66) et le sucre (r = +0,52). Les **chlorures** (−0,16) et l'**acidité volatile** (−0,14) pénalisent la note.
-- Les paires redondantes sont SO₂ libre ↔ SO₂ total (0,72), densité ↔ alcool (0,66) et type ↔ SO₂ total (0,69).
+- Les paires redondantes sont SO₂ libre et SO₂ total (0,72), densité et alcool (0,66), type et SO₂ total (0,69).
 - Rouges et blancs sont chimiquement très différents. Les rouges atteignent moins souvent la note 7 (13,5 % contre 21 %).
 
 ![Corrélations](figures/correlation_matrix.png)
@@ -53,9 +53,9 @@ On ajoute ensuite les variables une à une dans cet ordre. **L'AUC est la meille
 | SVM RBF | non linéaire, marge | robuste au bruit |
 | Random Forest | bagging | réduit la variance des arbres |
 | AdaBoost | boosting | réduit le biais |
-| Stacking kNN + SVM + NB → LR | méta-modèle | exemple du cours |
+| Stacking kNN + SVM + NB puis LR | méta-modèle | exemple du cours |
 
-Chaque modèle est un pipeline écrêtage → standardisation → classifieur, avec `class_weight="balanced"` quand le modèle le permet.
+Chaque modèle est un pipeline qui enchaîne écrêtage, standardisation et classifieur, avec `class_weight="balanced"` quand le modèle le permet.
 
 **Validation croisée à 5 plis, modèles par défaut, seuil 0,5 :**
 
@@ -82,15 +82,15 @@ Au seuil 0,5, le F1 dépend surtout du calibrage des probabilités. Les modèles
 
 ## 7. Optimisation
 
-| Modèle | Méthode | Meilleurs paramètres | AUC CV avant → après |
+| Modèle | Méthode | Meilleurs paramètres | AUC CV avant et après |
 |---|---|---|---|
-| Arbre | Grid (80) | profondeur 4, entropie, feuille ≥ 20 | 0,647 → **0,801** |
-| k-NN | Grid (28) | k = 41, distance de Manhattan, pondération par la distance | 0,820 → 0,840 |
-| Random Forest | Random (40) | 720 arbres, max_depth 24, √p | 0,849 → 0,851 |
-| AdaBoost | Random (40) | 539 estimateurs, taux d'apprentissage 0,60 | 0,827 → 0,830 |
-| Naive Bayes | Grid (12) | var_smoothing = 0,1 | 0,777 → 0,779 |
-| Régression logistique | Grid (12) | C = 0,1, L2 | 0,832 → 0,832 |
-| SVM RBF | Random (40) | C = 145, γ = 0,007 | 0,844 → 0,843 |
+| Arbre | Grid (80) | profondeur 4, entropie, feuille ≥ 20 | de 0,647 à **0,801** |
+| k-NN | Grid (28) | k = 41, distance de Manhattan, pondération par la distance | de 0,820 à 0,840 |
+| Random Forest | Random (40) | 720 arbres, max_depth 24, √p | de 0,849 à 0,851 |
+| AdaBoost | Random (40) | 539 estimateurs, taux d'apprentissage 0,60 | de 0,827 à 0,830 |
+| Naive Bayes | Grid (12) | var_smoothing = 0,1 | de 0,777 à 0,779 |
+| Régression logistique | Grid (12) | C = 0,1, L2 | de 0,832 à 0,832 |
+| SVM RBF | Random (40) | C = 145, γ = 0,007 | de 0,844 à 0,843 |
 
 Les gains viennent de la réduction de variance (arbre, k-NN). La régression logistique est limitée par son biais, pas par ses hyperparamètres.
 
